@@ -1,0 +1,233 @@
+
+import React, { useState, useMemo } from 'react';
+import { GoogleGenAI, Type } from "@google/genai";
+import { 
+  Copy, Check, RotateCcw, Zap, 
+  Activity, Terminal, Music2, Globe2
+} from 'lucide-react';
+
+const GENRES = [
+  // BRASIL
+  { category: 'Brasil', name: 'Sertanejo', emoji: '🤠', subgenres: ['Universitário', 'Raiz / Modão', 'Arrochanejo', 'Sertanejo Pop'], tags: 'brazilian sertanejo, acoustic steel string guitar, clean accordion, emotional male/female vocals' },
+  { category: 'Brasil', name: 'Forró & Piseiro', emoji: '🌵', subgenres: ['Piseiro', 'Xote', 'Baião', 'Forró das Antigas'], tags: 'brazilian piseiro, syncopated accordion, upbeat dance rhythm, triangle and zabumba, high energy' },
+  { category: 'Brasil', name: 'Samba & Pagode', emoji: '🥁', subgenres: ['Pagode Romântico', 'Samba de Roda', 'Partido Alto', 'Samba-Enredo'], tags: 'brazilian samba, cavaquinho, surdo percussion, pandeiro, organic group vocals, rhythmic' },
+  { category: 'Brasil', name: 'Funk & Urban', emoji: '⚡', subgenres: ['Funk RJ (150bpm)', 'Funk SP (Mandela)', 'Trap Brasil', 'Funk Consciente'], tags: 'brazilian funk beat, heavy sub bass, repetitive percussion, urban vibe' },
+  { category: 'Brasil', name: 'MPB & Bossa', emoji: '🎸', subgenres: ['MPB Clássica', 'Bossa Nova', 'Tropicalia', 'Jazz Brasil'], tags: 'nylon string guitar, sophisticated harmony, soft vocals, bossa nova groove' },
+
+  // GLOBAL
+  { category: 'Global', name: 'Pop & Rock', emoji: '🎤', subgenres: ['Synthpop', 'Indie Rock', 'Hard Rock', 'K-Pop'], tags: 'modern radio pop, polished production, catchy hooks, driving energy' },
+  { category: 'Global', name: 'Eletrônica', emoji: '🎹', subgenres: ['Deep House', 'Techno', 'EDM', 'Lo-fi'], tags: 'electronic synthesizers, 4x4 house beat, club atmosphere' }
+];
+
+const MOODS = [
+  { name: 'Energético', tags: 'high energy, intense' },
+  { name: 'Romântico', tags: 'romantic, sentimental' },
+  { name: 'Alegre', tags: 'happy, positive vibe' },
+  { name: 'Sombrio', tags: 'dark, moody' },
+  { name: 'Melancólico', tags: 'sad, emotional' }
+];
+
+export default function App() {
+  const [rhythm, setRhythm] = useState(GENRES[0].name);
+  const [subgenre, setSubgenre] = useState(GENRES[0].subgenres[0]);
+  const [mood, setMood] = useState(MOODS[0].name);
+  const [theme, setTheme] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [result, setResult] = useState<{style: string, lyrics: string} | null>(null);
+  const [copied, setCopied] = useState<'style' | 'lyrics' | null>(null);
+
+  const currentGenreData = useMemo(() => GENRES.find(g => g.name === rhythm) || GENRES[0], [rhythm]);
+
+  const groupedGenres = useMemo(() => {
+    return GENRES.reduce((acc, genre) => {
+      if (!acc[genre.category]) acc[genre.category] = [];
+      acc[genre.category].push(genre);
+      return acc;
+    }, {} as Record<string, typeof GENRES>);
+  }, []);
+
+  const handleGenerate = async () => {
+    setIsLoading(true);
+    setResult(null);
+    try {
+      const ai = new GoogleGenAI({ apiKey: process.env.API_KEY || '' });
+      const response = await ai.models.generateContent({
+        model: 'gemini-3-flash-preview',
+        contents: `Gênero: ${rhythm}, Sub-estilo: ${subgenre}, Vibe: ${mood}, Tema/Letra: ${theme || 'Instrumental'}`,
+        config: {
+          systemInstruction: "Você é o MAESTRO UNIVERSAL. Sua missão é criar prompts perfeitos para o Suno AI. Para 'style', forneça uma lista de tags técnicas em inglês que descrevam os instrumentos e a produção. Para 'lyrics', escreva a letra estruturada com [Verse], [Chorus], etc. Retorne APENAS um JSON válido.",
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              style: { type: Type.STRING },
+              lyrics: { type: Type.STRING }
+            },
+            required: ["style", "lyrics"]
+          }
+        },
+      });
+
+      if (response.text) {
+        setResult(JSON.parse(response.text));
+      }
+    } catch (err: any) {
+      console.error(err);
+      alert(`Erro ao gerar: ${err.message}. Verifique sua chave de API nos Segredos do GitHub.`);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const copy = (text: string, type: 'style' | 'lyrics') => {
+    navigator.clipboard.writeText(text);
+    setCopied(type);
+    setTimeout(() => setCopied(null), 2000);
+  };
+
+  return (
+    <div className="min-h-screen pb-20 px-4 flex flex-col items-center bg-[#f8fafc]">
+      <div className="max-w-6xl w-full py-12">
+        <header className="flex flex-col items-center text-center gap-6 mb-16">
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-900 text-white text-[10px] font-black tracking-[0.2em] uppercase shadow-lg">
+            <Globe2 size={14} className="animate-pulse" /> Maestro Universal
+          </div>
+          <h1 className="text-6xl md:text-8xl font-black tracking-tighter uppercase leading-[0.85] text-slate-900">
+            SONG<br /><span className="text-blue-600">GENIUS</span>
+          </h1>
+          <p className="max-w-md text-slate-500 text-sm font-medium mt-4">
+            Gerador profissional de prompts para Suno AI focado em ritmos brasileiros.
+          </p>
+        </header>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+          <section className="space-y-6">
+            <div className="bg-white rounded-[40px] p-10 shadow-2xl border border-slate-100">
+              <div className="flex items-center gap-4 mb-10">
+                <div className="p-3 bg-blue-600 rounded-2xl text-white">
+                  <Music2 size={24} />
+                </div>
+                <div>
+                  <h2 className="text-xl font-black uppercase tracking-tight text-slate-800">Criação</h2>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Configure seu som</p>
+                </div>
+              </div>
+
+              <div className="space-y-8">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Ritmo</label>
+                    <select 
+                      value={rhythm} 
+                      onChange={e => {
+                        setRhythm(e.target.value);
+                        const g = GENRES.find(item => item.name === e.target.value);
+                        if (g) setSubgenre(g.subgenres[0]);
+                      }}
+                      className="w-full bg-slate-50 border border-slate-200 p-4 rounded-2xl font-bold text-slate-700 outline-none focus:ring-4 ring-blue-500/10 cursor-pointer"
+                    >
+                      {Object.entries(groupedGenres).map(([category, items]) => (
+                        <optgroup key={category} label={category.toUpperCase()}>
+                          {items.map(g => <option key={g.name} value={g.name}>{g.emoji} {g.name}</option>)}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Sub-estilo</label>
+                    <select 
+                      value={subgenre} 
+                      onChange={e => setSubgenre(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 p-4 rounded-2xl font-bold text-slate-700 outline-none focus:ring-4 ring-blue-500/10 cursor-pointer"
+                    >
+                      {currentGenreData.subgenres.map(s => <option key={s} value={s}>{s}</option>)}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest text-center block">Vibe</label>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {MOODS.map(m => (
+                      <button 
+                        key={m.name} 
+                        onClick={() => setMood(m.name)}
+                        className={`px-5 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all ${
+                          mood === m.name ? 'bg-blue-600 text-white shadow-lg' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+                        }`}
+                      >
+                        {m.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">O que a música diz?</label>
+                  <textarea 
+                    value={theme} 
+                    onChange={e => setTheme(e.target.value)}
+                    placeholder="Descreva a história ou o clima..."
+                    className="w-full h-32 bg-slate-50 border border-slate-200 p-5 rounded-3xl font-medium outline-none focus:ring-4 ring-blue-500/10 resize-none text-slate-700 shadow-inner"
+                  />
+                </div>
+
+                <button 
+                  onClick={handleGenerate} 
+                  disabled={isLoading}
+                  className="w-full py-6 bg-slate-900 hover:bg-black text-white rounded-[24px] font-black uppercase tracking-[0.2em] shadow-xl transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-3"
+                >
+                  {isLoading ? <RotateCcw className="animate-spin" size={20} /> : <><Zap size={20} /> Gerar Prompt Maestro</>}
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section className="space-y-6">
+            <div className="flex items-center gap-2 px-4">
+              <Terminal size={18} className="text-blue-600" />
+              <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Pronto para o Suno AI</h3>
+            </div>
+
+            {result ? (
+              <div className="space-y-6 animate-in fade-in slide-in-from-bottom-6 duration-700">
+                <div className="bg-slate-900 rounded-[32px] overflow-hidden shadow-2xl border border-slate-800">
+                  <div className="px-6 py-4 bg-white/5 border-b border-white/5 flex justify-between items-center">
+                    <span className="text-[10px] font-black text-blue-200/50 uppercase tracking-widest">Style Tags</span>
+                    <button onClick={() => copy(result.style, 'style')} className="text-white/50 hover:text-white transition-all">
+                      {copied === 'style' ? <Check size={18} className="text-green-400" /> : <Copy size={18} />}
+                    </button>
+                  </div>
+                  <div className="p-8 text-white font-mono text-xl font-bold italic leading-relaxed">{result.style}</div>
+                </div>
+
+                <div className="bg-white rounded-[32px] overflow-hidden shadow-lg border border-slate-100">
+                  <div className="px-6 py-4 bg-slate-50 border-b border-slate-100 flex justify-between items-center">
+                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Lyrics</span>
+                    <button onClick={() => copy(result.lyrics, 'lyrics')} className="text-slate-400 hover:text-blue-600 transition-all">
+                      {copied === 'lyrics' ? <Check size={18} className="text-green-500" /> : <Copy size={18} />}
+                    </button>
+                  </div>
+                  <div className="p-8 text-slate-600 whitespace-pre-wrap leading-relaxed font-serif italic text-lg max-h-[400px] overflow-y-auto custom-scrollbar">
+                    {result.lyrics}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="h-full min-h-[500px] border-2 border-dashed border-slate-200 rounded-[40px] flex flex-col items-center justify-center text-slate-300 gap-6 bg-white/50 backdrop-blur-sm">
+                <Activity size={64} className="opacity-10 animate-pulse" />
+                <p className="text-[10px] font-black uppercase tracking-[0.3em]">Configure e clique em Gerar</p>
+              </div>
+            )}
+          </section>
+        </div>
+      </div>
+
+      <footer className="fixed bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-4 px-6 py-3 bg-slate-900 rounded-full shadow-2xl border border-white/5">
+        <span className="text-[8px] font-black text-white/40 uppercase tracking-widest">Maestro Universal vFinal</span>
+        <div className="w-1 h-1 bg-white/20 rounded-full"></div>
+        <span className="text-[8px] font-black text-blue-400 uppercase tracking-widest">Suno AI Optimized</span>
+      </footer>
+    </div>
+  );
+}
